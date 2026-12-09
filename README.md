@@ -76,6 +76,28 @@ The full walkthrough (wheelhouse, lock, install, doctor, rollback, the
 two-version host, troubleshooting) is in
 [`documentation/RUNTIME_FORGE_PRACTICAL.pdf`](documentation/RUNTIME_FORGE_PRACTICAL.pdf).
 
+## Declaring the runtime
+
+A plugin ships `runtime.lock.json` next to its `__init__.py` (and the wheels, or
+URLs in the lock). The plugin manager can then install it explicitly:
+
+```python
+from runtime_forge.api import ensure
+ensure("my_plugin")     # installs from runtime.lock.json if missing
+```
+
+`ensure()` is never called by `import`: installing is an explicit step, so the
+user sees it instead of an ImportError.
+
+## Bill of materials
+
+Every build records its wheels and hashes; export the SBOM for a paper or a
+cluster node:
+
+```bash
+python runtime_forge_cli.py sbom my_plugin --out runtime.sbom.json
+```
+
 ## Guarantees
 
 | rule | detail |

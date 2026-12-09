@@ -24,10 +24,13 @@ from typing import Any, Dict, Iterator, List, Optional
 from . import forge_core as core
 
 __all__ = [
-    "available", "current", "site_packages", "bin_dir", "interpreter",
-    "activate", "activated", "call", "execute", "install", "host",
-    "shutdown",
+    "API_VERSION", "available", "current", "site_packages", "bin_dir",
+    "interpreter", "activate", "activated", "call", "execute", "install",
+    "ensure", "sbom", "export_sbom", "host", "shutdown",
 ]
+
+#: version of this API surface; a plugin may check it before relying on it.
+API_VERSION = core.API_VERSION
 
 
 def current(plugin_id: str) -> Optional[Dict[str, Any]]:
@@ -106,6 +109,24 @@ def install(plugin_id: str, lock_path, **options) -> Dict[str, Any]:
     """Install a lock file (see :func:`forge_core.install_lock`)."""
     lock = core.load_lock(Path(lock_path))
     return core.install_lock(plugin_id, lock, **options)
+
+
+def ensure(plugin_id: str, **options) -> Dict[str, Any]:
+    """Install the runtime from ``runtime.lock.json`` if it is missing.
+
+    Explicit: call it from your plugin manager or setup path, never from an
+    ``import``.  Returns ``{"state": "present" | "installed", ...}``.
+    """
+    return core.ensure(plugin_id, **options)
+
+
+def sbom(plugin_id: str) -> Dict[str, Any]:
+    """Bill of materials for the active runtime (wheels + hashes + platform)."""
+    return core.sbom(plugin_id)
+
+
+def export_sbom(plugin_id: str, path=None) -> Path:
+    return core.export_sbom(plugin_id, path)
 
 
 def call(plugin_id: str, module: str, function: str, args=None, kwargs=None):

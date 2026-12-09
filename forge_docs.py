@@ -101,7 +101,17 @@ import pydft</pre>
 <code>api.host(plugin_id)</code>. <code>api.activated()</code> is a context
 manager that restores <code>sys.path</code> afterwards.</p>
 
-<h2>9. Practical example: six 1.16 and 1.17 side by side</h2>
+<h2>9. Declaring the runtime</h2>
+<p>Ship <code>runtime.lock.json</code> next to the plugin; the manager installs
+it explicitly:</p>
+<pre>from runtime_forge.api import ensure
+ensure("my_plugin")</pre>
+<p>Never install on import. <code>ensure()</code> is idempotent and returns
+<code>present</code> or <code>installed</code>. <code>sbom(plugin_id)</code> /
+<code>export_sbom()</code> return the bill of materials (wheels + SHA-256 +
+platform), also written to the build as <code>runtime.sbom.json</code>.</p>
+
+<h2>10. Practical example: six 1.16 and 1.17 side by side</h2>
 <pre>python -m pip download six==1.16.0 -d wh_a
 python -m pip download six==1.17.0 -d wh_b
 python runtime_forge_cli.py lock --plugin demo_a --wheels wh_a/*.whl --out a.lock.json
@@ -121,7 +131,7 @@ demo_b -&gt; 1.17.0</pre>
 the first host ping 36 ms, reused &lt; 1 ms. The full walkthrough, including the
 wheelhouse and troubleshooting, is in <code>documentation/RUNTIME_FORGE_PRACTICAL.pdf</code>.</p>
 
-<h2>10. Limitations</h2>
+<h2>11. Limitations</h2>
 <ul>
 <li>No dependency resolver; the lock must list all wheels.</li>
 <li>Wheels only; no sdists/setup.py builds.</li>
@@ -133,7 +143,7 @@ wheelhouse and troubleshooting, is in <code>documentation/RUNTIME_FORGE_PRACTICA
 <code>..</code>, drive letters and Windows device names.</li>
 </ul>
 
-<h2>11. CLI</h2>
+<h2>12. CLI</h2>
 <pre>python runtime_forge_cli.py list
 python runtime_forge_cli.py lock --plugin pydft_plugin --wheels *.whl --out pydft.lock.json
 python runtime_forge_cli.py install pydft.lock.json --wheel-dir .
@@ -144,6 +154,8 @@ python runtime_forge_cli.py call pydft_plugin pydft add --args "[1,2]"
 python runtime_forge_cli.py builds pydft_plugin
 python runtime_forge_cli.py activate pydft_plugin &lt;build&gt;
 python runtime_forge_cli.py rollback pydft_plugin
+python runtime_forge_cli.py ensure my_plugin
+python runtime_forge_cli.py sbom my_plugin --out runtime.sbom.json
 python runtime_forge_cli.py gc --max-mb 2048</pre>
 
 </body></html>

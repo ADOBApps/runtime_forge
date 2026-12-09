@@ -37,6 +37,8 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 HOST_NAME = "runtime_host.py"
+API_VERSION = "1.0"
+LOCK_NAMES = ("runtime.lock.json", "runtime_forge.lock.json")
 
 MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024
 MAX_EXTRACT_TOTAL = 2 * 1024 * 1024 * 1024
@@ -83,6 +85,21 @@ def runtime_root(plugin_id: str) -> Path:
     root = runtimes_dir() / plugin_id
     root.mkdir(parents=True, exist_ok=True)
     return root
+
+
+def plugins_dir() -> Path:
+    """Where installed plugins live (the runtime lock sits next to one)."""
+    return qah_home() / "plugins" / "python_plugins"
+
+
+def find_lock(plugin_dir: Path) -> Optional[Path]:
+    """The runtime lock a plugin ships, if any."""
+    plugin_dir = Path(plugin_dir)
+    for name in LOCK_NAMES:
+        candidate = plugin_dir / name
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _read_json(path: Path, default: Any) -> Any:
@@ -640,6 +657,29 @@ def install_lock(
                 _safe_extract_wheel(source, site_packages, bin_dir,
                                     interpreter=interpreter)
                 installed.append(filename)
+            sbom_payload = {
+                "format": "qah-runtime-sbom",
+                "version": 1,
+                "plugin_id": plugin_id,
+                "build": build,
+                "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "python": str(lock.get("python") or ""),
+                "interpreter": str(lock.get("interpreter") or ""),
+                "platform": {
+                    "system": platform.system(),
+                    "machine": platform.machine(),
+                    "implementation": platform.python_implementation(),
+                },
+                "wheels": [
+                    {
+                        "filename": str(item.get("filename") or ""),
+                        "sha256": str(item.get("sha256") or ""),
+                        "size": int(item.get("size") or 0),
+                    }
+                    for item in wheels
+                ],
+            }
+            _write_json(staging / "runtime.sbom.json", sbom_payload)
             _write_json(staging / "lock.json", lock)
             _write_json(staging / "build.json", {
                 "build": build,
@@ -1100,3 +1140,95 @@ def call(plugin_id: str, module: str, function: str, args=None, kwargs=None) -> 
 
 def execute(plugin_id: str, code: str) -> Dict[str, Any]:
     return run_host(plugin_id, {"id": 1, "method": "exec", "params": {"code": code}})
+
+
+# ---------------------------------------------------------------------------
+# Declaration: runtime.lock.json -> installed runtime
+# ---------------------------------------------------------------------------
+
+def ensure(
+    plugin_id: str,
+    *,
+    lock_path: Optional[Path] = None,
+    plugin_dir: Optional[Path] = None,
+    install: bool = True,
+    **install_options: Any,
+) -> Dict[str, Any]:
+    """Make sure the plugin has a runtime, installing it from its lock.
+
+    Explicit by design: this is never called by ``import``.  A plugin manager
+    calls it before loading a plugin, so the user sees "installing runtime"
+    instead of an ImportError.
+    """
+    current = current_build(plugin_id)
+    if current and Path(current.get("site_packages") or "").is_dir():
+        return {"state": "present", "plugin_id": plugin_id, "current": current}
+
+    candidate = Path(lock_path) if lock_path else None
+    if candidate is None:
+        candidate = find_lock(Path(plugin_dir) if plugin_dir else plugins_dir() / plugin_id)
+    if candidate is None or not candidate.is_file():
+        raise FileNotFoundError(
+            f"{plugin_id}: no runtime and no {'/'.join(LOCK_NAMES)} "
+            f"next to the plugin"
+        )
+    lock = load_lock(candidate)
+    if lock.get("plugin_id") not in ("", plugin_id):
+        raise ValueError(
+            f"{candidate.name} belongs to {lock.get('plugin_id')!r}, not {plugin_id!r}"
+        )
+    if not install:
+        return {"state": "missing", "plugin_id": plugin_id, "lock": str(candidate)}
+
+    sources: Dict[str, Path] = {}
+    search_dirs = [candidate.parent]
+    search_dirs.append(Path(plugin_dir) if plugin_dir else plugins_dir() / plugin_id)
+    for folder in search_dirs:
+        if folder.is_dir():
+            for wheel in folder.glob("*.whl"):
+                sources.setdefault(wheel.name, wheel)
+    current = install_lock(plugin_id, lock, wheel_sources=sources,
+                           **install_options)
+    return {"state": "installed", "plugin_id": plugin_id,
+            "lock": str(candidate), "current": current}
+
+
+def sbom(plugin_id: str) -> Dict[str, Any]:
+    """A bill of materials for the active runtime (wheels, hashes, platform)."""
+    current = current_build(plugin_id)
+    if not current:
+        raise ValueError(f"No active runtime for {plugin_id!r}")
+    build_dir = Path(current.get("site_packages") or "").parent
+    stored = _read_json(build_dir / "runtime.sbom.json", {})
+    if stored:
+        return stored
+    lock = _read_json(build_dir / "lock.json", {})
+    return {
+        "format": "qah-runtime-sbom",
+        "version": 1,
+        "plugin_id": plugin_id,
+        "build": current.get("build", ""),
+        "created": current.get("updated", ""),
+        "python": current.get("python", ""),
+        "interpreter": current.get("interpreter", ""),
+        "platform": {
+            "system": platform.system(),
+            "machine": platform.machine(),
+            "implementation": platform.python_implementation(),
+        },
+        "wheels": [
+            {
+                "filename": str(item.get("filename") or ""),
+                "sha256": str(item.get("sha256") or ""),
+                "size": int(item.get("size") or 0),
+            }
+            for item in lock.get("wheels") or []
+        ],
+    }
+
+
+def export_sbom(plugin_id: str, path: Optional[Path] = None) -> Path:
+    payload = sbom(plugin_id)
+    target = Path(path) if path else (runtimes_dir() / plugin_id / "runtime.sbom.json")
+    _write_json(target, payload)
+    return target

@@ -34,7 +34,7 @@
 \title{Runtime Forge\\[2pt]
 \large Practical manual: per-plugin Python runtimes for QAH}
 \author{ADOBMD / QAH project}
-\date{Version 1.1.2 --- 2026-12-08}
+\date{Version 1.2.0 --- 2026-12-08}
 
 \begin{document}
 \maketitle
@@ -159,6 +159,31 @@ six 1.16.0
 the import: Python caches modules in \texttt{sys.modules}, so a package
 already imported from QAH's \texttt{app\_packages} stays the QAH copy for the
 life of the process.
+
+\section{Declaring the runtime}
+
+A plugin that needs a runtime ships \texttt{runtime.lock.json} (and its wheels,
+or URLs in the lock) next to its \texttt{\_\_init\_\_.py}. The plugin manager
+then installs it explicitly:
+
+\begin{lstlisting}[language=Python]
+from runtime_forge.api import ensure
+ensure("my_plugin")      # present -> no-op; missing -> install from the lock
+\end{lstlisting}
+
+\texttt{ensure()} is never called by an \texttt{import}: installing is a
+visible step, so the user sees ``installing runtime'' instead of an
+\texttt{ImportError}. It returns \texttt{present} or \texttt{installed}.
+
+\section{Bill of materials}
+
+Every build writes \texttt{runtime.sbom.json} with the interpreter, the
+platform and each wheel with its SHA-256. Export it for a paper or a cluster
+node:
+
+\begin{lstlisting}
+python runtime_forge_cli.py sbom my_plugin --out runtime.sbom.json
+\end{lstlisting}
 
 \section{Two versions at once}
 

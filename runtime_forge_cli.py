@@ -12,7 +12,10 @@ from forge_core import (
     call,
     doctor,
     execute,
+    ensure,
+    export_sbom,
     prune_wheel_cache,
+    sbom,
     import_module,
     install_lock,
     list_builds,
@@ -68,6 +71,15 @@ def main(argv=None) -> int:
     run.add_argument("plugin")
     run.add_argument("code")
 
+    ensure_p = sub.add_parser("ensure", help="install the runtime from runtime.lock.json if missing")
+    ensure_p.add_argument("plugin")
+    ensure_p.add_argument("--lock")
+    ensure_p.add_argument("--plugin-dir")
+
+    sbom_p = sub.add_parser("sbom", help="print the runtime bill of materials")
+    sbom_p.add_argument("plugin")
+    sbom_p.add_argument("--out")
+
     gc_p = sub.add_parser("gc", help="prune the wheel cache")
     gc_p.add_argument("--max-mb", type=float, default=2048)
 
@@ -112,6 +124,14 @@ def main(argv=None) -> int:
             _print(call(args.plugin, args.module, args.function, json.loads(args.args), json.loads(args.kwargs)))
         elif args.command == "exec":
             _print(execute(args.plugin, args.code))
+        elif args.command == "ensure":
+            _print(ensure(args.plugin, lock_path=Path(args.lock).expanduser() if args.lock else None,
+                          plugin_dir=Path(args.plugin_dir).expanduser() if args.plugin_dir else None))
+        elif args.command == "sbom":
+            if args.out:
+                print(export_sbom(args.plugin, Path(args.out).expanduser()))
+            else:
+                _print(sbom(args.plugin))
         elif args.command == "gc":
             removed = prune_wheel_cache(args.max_mb)
             print(f"Removed {removed} cached wheel(s)")
