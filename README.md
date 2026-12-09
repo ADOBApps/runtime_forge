@@ -53,6 +53,29 @@ call("pydft_plugin", "pydft", "run", [args])
 `activate()` is idempotent; `api.activated()` restores `sys.path` when the
 block ends.
 
+## Worked example
+
+```bash
+python -m pip download six==1.16.0 -d wh_a
+python -m pip download six==1.17.0 -d wh_b
+python runtime_forge_cli.py lock --plugin demo_a --wheels wh_a/*.whl --out a.lock.json
+python runtime_forge_cli.py install a.lock.json --wheel-dir wh_a
+
+python -c "from runtime_forge.api import activate; activate('demo_a'); import six; print(six.__version__)"
+# 1.16.0
+```
+
+Two runtimes can be active at once, each in its own interpreter:
+
+```text
+demo_a -> 1.16.0
+demo_b -> 1.17.0
+```
+
+The full walkthrough (wheelhouse, lock, install, doctor, rollback, the
+two-version host, troubleshooting) is in
+[`documentation/PRACTICAL_EXAMPLE.md`](documentation/PRACTICAL_EXAMPLE.md).
+
 ## Guarantees
 
 | rule | detail |

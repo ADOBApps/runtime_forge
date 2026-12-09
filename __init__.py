@@ -9,9 +9,18 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QObject
-from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QWidget
+# Qt is optional at import time: runtime_forge.api and runtime_forge.forge_core
+# must be usable headless (CLI, CI, a cluster node).  The GUI imports PySide6
+# when it is available; without it the plugin still exposes the API.
+try:
+    from PySide6.QtCore import QObject
+    from PySide6.QtGui import QAction, QIcon
+    from PySide6.QtWidgets import QWidget
+    _HAS_QT = True
+except Exception:                     # headless import
+    QObject = object                  # type: ignore
+    QAction = QIcon = QWidget = None  # type: ignore
+    _HAS_QT = False
 
 try:
     from plugins.libs.plugin_manager import PluginInfo

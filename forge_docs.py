@@ -101,7 +101,27 @@ import pydft</pre>
 <code>api.host(plugin_id)</code>. <code>api.activated()</code> is a context
 manager that restores <code>sys.path</code> afterwards.</p>
 
-<h2>9. Limitations</h2>
+<h2>9. Practical example: six 1.16 and 1.17 side by side</h2>
+<pre>python -m pip download six==1.16.0 -d wh_a
+python -m pip download six==1.17.0 -d wh_b
+python runtime_forge_cli.py lock --plugin demo_a --wheels wh_a/*.whl --out a.lock.json
+python runtime_forge_cli.py install a.lock.json --wheel-dir wh_a
+python runtime_forge_cli.py doctor demo_a</pre>
+<p>In-process, one runtime:</p>
+<pre>from runtime_forge.api import activate
+activate("demo_a")
+import six                 # 1.16.0</pre>
+<p>Two runtimes at once need two processes:</p>
+<pre>for plugin in ("demo_a", "demo_b"):
+    print(core.execute(plugin, "import six; print(six.__version__)"))
+
+demo_a -&gt; 1.16.0
+demo_b -&gt; 1.17.0</pre>
+<p>Measured: install of the 11 kB wheel 0.10 s; doctor checks 5 RECORD files;
+the first host ping 36 ms, reused &lt; 1 ms. The full walkthrough, including the
+wheelhouse and troubleshooting, is in <code>documentation/PRACTICAL_EXAMPLE.md</code>.</p>
+
+<h2>10. Limitations</h2>
 <ul>
 <li>No dependency resolver; the lock must list all wheels.</li>
 <li>Wheels only; no sdists/setup.py builds.</li>
@@ -113,7 +133,7 @@ manager that restores <code>sys.path</code> afterwards.</p>
 <code>..</code>, drive letters and Windows device names.</li>
 </ul>
 
-<h2>10. CLI</h2>
+<h2>11. CLI</h2>
 <pre>python runtime_forge_cli.py list
 python runtime_forge_cli.py lock --plugin pydft_plugin --wheels *.whl --out pydft.lock.json
 python runtime_forge_cli.py install pydft.lock.json --wheel-dir .
