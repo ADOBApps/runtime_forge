@@ -74,7 +74,7 @@ demo_b -> 1.17.0
 
 The full walkthrough (wheelhouse, lock, install, doctor, rollback, the
 two-version host, troubleshooting) is in
-[`documentation/PRACTICAL_EXAMPLE.md`](documentation/PRACTICAL_EXAMPLE.md).
+[`documentation/RUNTIME_FORGE_PRACTICAL.pdf`](documentation/RUNTIME_FORGE_PRACTICAL.pdf).
 
 ## Guarantees
 

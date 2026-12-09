@@ -1,7 +1,7 @@
 {
   "name": "Runtime Forge",
   "id": "runtime_forge",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "Acxel Orozco",
   "description": "Per-plugin Python environments for QAH: hash-pinned wheel locks, one site-packages per plugin, a persistent JSON-RPC host, build history and rollback, RECORD-verified installs, headless-safe API and a plugin-facing activate() API. Dependency isolation and integrity - not a security sandbox.",
   "type": "python",

@@ -119,7 +119,7 @@ demo_a -&gt; 1.16.0
 demo_b -&gt; 1.17.0</pre>
 <p>Measured: install of the 11 kB wheel 0.10 s; doctor checks 5 RECORD files;
 the first host ping 36 ms, reused &lt; 1 ms. The full walkthrough, including the
-wheelhouse and troubleshooting, is in <code>documentation/PRACTICAL_EXAMPLE.md</code>.</p>
+wheelhouse and troubleshooting, is in <code>documentation/RUNTIME_FORGE_PRACTICAL.pdf</code>.</p>
 
 <h2>10. Limitations</h2>
 <ul>
